@@ -1,39 +1,145 @@
 # AKSHAYA — The People's AI Supercomputer
 
-AKSHAYA is a distributed computing platform that turns voluntarily contributed idle laptops and desktops into a shared computing network for students, independent researchers, and small teams.
+**A distributed computing platform that transforms underutilised computing resources into a shared computational network, enhanced with AI-assisted task allocation.**
 
-## Architecture
+## Overview
 
-- **Frontend (`/src`)**: React + Vite + TypeScript + Tailwind CSS dashboard and landing page communicating over REST (`/api/*`) and live WebSockets (`/ws/events`).
-- **Backend (`/backend`)**: Modular Python + FastAPI + Uvicorn coordinator with SQLite persistence (`backend/data/akshaya.db`), resource-aware scheduling, lease expiration and retry recovery, result validation/aggregation, and persistent **COMPUTE CREDITS**.
-- **Worker Agent (`/worker/agent.py`)**: Independent Python worker using `psutil` for CPU/RAM telemetry, periodic heartbeats, task leasing, and execution of vetted deterministic/Monte Carlo workloads.
+AKSHAYA connects available computing resources through a central coordinator to monitor devices, manage computational workloads and recommend suitable hardware for different tasks.
 
-## Supported Vetted Workloads
+Its intelligence layer combines deterministic resource evaluation with Google's Gemini API to provide contextual explanations for device recommendations.
 
-Workers strictly execute predefined, bounded computational kernels (no arbitrary user code):
-1. `monte_carlo_pi` — Distributed Monte Carlo Pi estimation
-2. `monte_carlo_option_pricing` — European Call Option Geometric Brownian Motion simulation
-3. `monte_carlo_integration` — Stochastic quadrature over `[a, b]`
-4. `prime_range_sieve` — Partitioned prime counting and maximum prime discovery
-5. `matrix_benchmark` — Dense matrix multiply-accumulate Frobenius norm benchmark
+## Features
 
-## Running Locally
+- **Device Management:** Device registration and monitoring of CPU utilisation, available RAM, logical cores and task slots.
+- **Live Synchronisation:** WebSocket-based communication for real-time coordinator events and device-state updates.
+- **Workload Management:** Management of computational workloads, including Monte Carlo simulations, matrix benchmarking and prime-range sieving.
+- **Smart Task Allocation:** Resource-based device filtering, suitability scoring and alternative recommendations.
+- **Gemini Integration:** Contextual explanations of device recommendations and resource suitability.
+- **Karma:** Compute-credit mechanism designed to recognise resource contributions.
 
-### 1. Python Backend & Worker Environment
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r backend/requirements.txt -r worker/requirements.txt
+## System Architecture
+
+AKSHAYA follows a frontend-backend architecture with a central coordinator, persistent storage and an independent intelligence module.
+
+```text
+                  AKSHAYA
+           The People's AI Supercomputer
+                       |
+          +------------+------------+
+          |                         |
+       Frontend                  Backend
+    React + TypeScript          FastAPI
+          |                         |
+          |                 +-------+-------+
+          |                 |               |
+          |              SQLite        Coordinator
+          |                                 |
+          |                     +-----------+-----------+
+          |                     |           |           |
+          |                  Devices    Workloads    WebSockets
+          |                     |
+          |              AKSHAYA Intelligence
+          |                     |
+          |           Deterministic Evaluation
+          |                     |
+          |              Suitability Ranking
+          |                     |
+          |                 Gemini API
+          |                     |
+          +------------- Recommendations
 ```
 
-### 2. Start Coordinator & Frontend
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Frontend | React, TypeScript, Vite |
+| Backend | Python, FastAPI |
+| Database | SQLite |
+| Real-time Communication | WebSockets |
+| AI Integration | Google Gemini API |
+| Frontend Deployment | Vercel |
+| Backend Deployment | Render |
+
+## AI-Powered Task Allocation
+
+AKSHAYA uses a hybrid recommendation approach.
+
+**1. Deterministic Resource Evaluation**
+
+Devices are filtered using predefined constraints such as online status, task-slot availability, minimum RAM requirements, free-memory reserves and CPU allocation limits.
+
+Eligible devices are ranked using a weighted suitability score.
+
+| Parameter | Weight |
+|---|---:|
+| CPU headroom | 30 |
+| Core capacity | 20 |
+| RAM fit | 20 |
+| Task-slot availability | 15 |
+| Priority alignment | 10 |
+| Verified task history | 5 |
+| **Total** | **100** |
+
+**2. Gemini-Powered Explanations**
+
+The Gemini API receives validated task and device information to generate contextual explanations for recommendations and compare eligible alternatives.
+
+Gemini does not calculate or override suitability scores. Deterministic ranking continues to function even when the AI service is unavailable.
+
+## Setup
+
+**Clone the repository**
+
+```bash
+git clone https://github.com/ANSHIKATYAGI30/AKSHAYA.git
+cd AKSHAYA
+```
+
+**Backend setup**
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r backend/requirements.txt
+```
+
+Configure the backend environment:
+
+```env
+GEMINI_API_KEY=your_api_key
+```
+
+Start FastAPI:
+
+```bash
+python -m uvicorn app.main:app --app-dir backend --reload
+```
+
+API documentation: `http://127.0.0.1:8000/docs`
+
+**Frontend setup**
+
 ```bash
 npm install
 npm run dev
 ```
-This launches the FastAPI Uvicorn coordinator on port `8001` (with an empty registry until you connect or launch workers) and the Vite frontend on port `3000` with `/api` and `/ws` proxied to FastAPI.
 
-### 3. Connect Additional Worker Agents
-```bash
-.venv/bin/python worker/agent.py --coordinator http://127.0.0.1:8001 --name "My-Laptop" --contributor "Your Name"
-```
+## Current Scope
+
+The prototype supports device monitoring, workload management, live synchronisation and AI-assisted device recommendations.
+
+Smart Task Allocation is currently read-only. It recommends suitable devices but does not yet autonomously dispatch and execute workloads across multiple devices.
+
+## Future Scope
+
+- Distributed workload execution and automated task dispatch.
+- Fault tolerance and execution recovery.
+- Predictive resource allocation using historical performance data.
+- Improved scalability and contributor participation.
+
+## Author
+
+**Anshika Tyagi**
+
+[GitHub](https://github.com/ANSHIKATYAGI30)
