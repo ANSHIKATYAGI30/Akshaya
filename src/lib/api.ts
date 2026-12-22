@@ -15,7 +15,38 @@ import type {
   WorkloadType,
 } from './types';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const DEFAULT_PRODUCTION_API_URL = 'https://akshaya-jgrc.onrender.com';
+
+function resolveApiBaseUrl(): string {
+  const configured = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+  if (configured) {
+    return configured;
+  }
+  if (typeof window !== 'undefined' && window.location.hostname === 'akshaya-mu.vercel.app') {
+    return DEFAULT_PRODUCTION_API_URL;
+  }
+  return '';
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
+
+export function getWebSocketUrl(path = '/ws/events'): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  if (API_BASE_URL) {
+    try {
+      const parsed = new URL(API_BASE_URL);
+      parsed.protocol = parsed.protocol === 'https:' ? 'wss:' : 'ws:';
+      parsed.pathname = `${parsed.pathname.replace(/\/+$/, '')}${normalizedPath}`;
+      parsed.search = '';
+      parsed.hash = '';
+      return parsed.toString();
+    } catch {
+      // Fall through to current-origin WebSocket URL if API_BASE_URL is malformed
+    }
+  }
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${protocol}//${window.location.host}${normalizedPath}`;
+}
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const target = `${API_BASE_URL}${url}`;

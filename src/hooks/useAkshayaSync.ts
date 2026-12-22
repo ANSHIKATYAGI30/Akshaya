@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { getWebSocketUrl } from '../lib/api';
 
 export interface WsEventMessage {
   type: string;
   data: unknown;
 }
+
+const INITIAL_RECONNECT_MS = 2000;
+const MAX_RECONNECT_MS = 15000;
+const PING_INTERVAL_MS = 15000;
 
 export function useAkshayaWebSocket(onEvent: (event: WsEventMessage) => void) {
   const [connected, setConnected] = useState(false);
@@ -14,25 +19,58 @@ export function useAkshayaWebSocket(onEvent: (event: WsEventMessage) => void) {
     let ws: WebSocket | null = null;
     let reconnectTimer: number | null = null;
     let pingTimer: number | null = null;
+    let reconnectDelayMs = INITIAL_RECONNECT_MS;
     let disposed = false;
+
+    const clearPingTimer = () => {
+      if (pingTimer !== null) {
+        clearInterval(pingTimer);
+        pingTimer = null;
+      }
+    };
+
+    const scheduleReconnect = () => {
+      if (disposed || reconnectTimer !== null) return;
+      const delay = reconnectDelayMs;
+      reconnectDelayMs = Math.min(MAX_RECONNECT_MS, reconnectDelayMs * 2);
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null;
+        connect();
+      }, delay);
+    };
 
     const connect = () => {
       if (disposed) return;
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${protocol}//${window.location.host}/ws/events`;
-      ws = new WebSocket(url);
+      clearPingTimer();
 
-      ws.onopen = () => {
-        if (disposed) return;
+      const url = getWebSocketUrl('/ws/events');
+      let socket: WebSocket;
+      try {
+        socket = new WebSocket(url);
+      } catch {
+        setConnected(false);
+        scheduleReconnect();
+        return;
+      }
+      ws = socket;
+
+      socket.onopen = () => {
+        if (disposed || ws !== socket) return;
+        reconnectDelayMs = INITIAL_RECONNECT_MS;
         setConnected(true);
         pingTimer = window.setInterval(() => {
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send('ping');
+          if (ws === socket && socket.readyState === WebSocket.OPEN) {
+            try {
+              socket.send('ping');
+            } catch {
+              socket.close();
+            }
           }
-        }, 15000);
+        }, PING_INTERVAL_MS);
       };
 
-      ws.onmessage = (evt) => {
+      socket.onmessage = (evt) => {
+        if (disposed || ws !== socket) return;
         try {
           const parsed = JSON.parse(evt.data) as WsEventMessage;
           if (parsed && parsed.type && parsed.type !== 'pong') {
@@ -43,19 +81,18 @@ export function useAkshayaWebSocket(onEvent: (event: WsEventMessage) => void) {
         }
       };
 
-      ws.onclose = () => {
+      socket.onclose = () => {
+        if (ws !== socket) return;
+        ws = null;
         setConnected(false);
-        if (pingTimer) {
-          clearInterval(pingTimer);
-          pingTimer = null;
-        }
-        if (!disposed) {
-          reconnectTimer = window.setTimeout(connect, 2000);
-        }
+        clearPingTimer();
+        scheduleReconnect();
       };
 
-      ws.onerror = () => {
-        ws?.close();
+      socket.onerror = () => {
+        if (ws === socket && socket.readyState !== WebSocket.CLOSED) {
+          socket.close();
+        }
       };
     };
 
@@ -63,9 +100,16 @@ export function useAkshayaWebSocket(onEvent: (event: WsEventMessage) => void) {
 
     return () => {
       disposed = true;
-      if (reconnectTimer) clearTimeout(reconnectTimer);
-      if (pingTimer) clearInterval(pingTimer);
-      if (ws) ws.close();
+      if (reconnectTimer !== null) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      clearPingTimer();
+      if (ws) {
+        const socket = ws;
+        ws = null;
+        socket.close();
+      }
     };
   }, []);
 
