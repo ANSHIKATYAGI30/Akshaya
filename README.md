@@ -137,9 +137,3 @@ Smart Task Allocation is currently read-only. It recommends suitable devices but
 - Fault tolerance and execution recovery.
 - Predictive resource allocation using historical performance data.
 - Improved scalability and contributor participation.
-
-## Author
-
-**Anshika Tyagi**
-
-[GitHub](https://github.com/ANSHIKATYAGI30)
