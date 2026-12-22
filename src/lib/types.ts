@@ -8,6 +8,7 @@ export type PageId =
   | 'tasks'
   | 'contributions'
   | 'activity'
+  | 'intelligence'
   | 'settings';
 
 export type DeviceStatus = 'online' | 'busy' | 'offline';
@@ -196,3 +197,167 @@ export interface AkshayaSettings {
     default_chunk_size: number;
   };
 }
+
+export interface IntelligenceStatus {
+  enabled: boolean;
+  read_only_mode: boolean;
+  ai_provider: string;
+  ai_configured: boolean;
+  model: string;
+  timeout_sec: number;
+  safety_guarantees: string[];
+  telemetry_availability: {
+    battery_status: string;
+    per_device_cpu_limit: string;
+    per_device_ram_reserve: string;
+    network_latency_ms: string;
+    gpu_metrics: string;
+  };
+}
+
+export interface IntelligenceContext {
+  tasks: Array<{
+    id: string;
+    workload_id: string;
+    workload_name: string | null;
+    chunk_index: number;
+    workload_type: string;
+    status: string;
+    assigned_device_name: string | null;
+    samples: number;
+  }>;
+  workloads: Array<{
+    id: string;
+    name: string;
+    workload_type: string;
+    priority: number;
+    status: string;
+    total_samples: number;
+    total_chunks: number;
+    completed_chunks: number;
+  }>;
+  device_summary: {
+    total: number;
+    online: number;
+    busy: number;
+    offline: number;
+    available_flag: number;
+  };
+  global_constraints: {
+    max_cpu_allocation_pct: number;
+    min_free_ram_gb: number;
+    pause_on_battery: boolean;
+  };
+  telemetry_availability: Record<string, string>;
+  supported_workload_types: string[];
+}
+
+export interface AllocationRecommendRequest {
+  task_id?: string;
+  workload_id?: string;
+  task_name?: string;
+  workload_type?: string;
+  priority?: number;
+  required_ram_gb?: number;
+  estimated_cpu_cores?: number;
+  estimated_duration_sec?: number;
+  complexity_hint?: 'low' | 'moderate' | 'high';
+  include_ai_explanation?: boolean;
+}
+
+export interface RequirementSource {
+  field: string;
+  source: 'database' | 'user_input' | 'scheduler_default' | 'estimated' | 'unavailable';
+  note: string;
+}
+
+export interface TaskRequirementProfile {
+  source_kind: 'task' | 'workload' | 'custom';
+  source_id: string | null;
+  task_name: string;
+  workload_type: string;
+  priority: number;
+  required_ram_gb: number;
+  estimated_cpu_cores: number;
+  estimated_duration_sec: number | null;
+  complexity: 'low' | 'moderate' | 'high';
+  total_samples: number | null;
+  total_chunks: number | null;
+  current_status: string | null;
+  field_sources: RequirementSource[];
+  missing_fields: string[];
+}
+
+export interface DeviceEvaluation {
+  device_id: string;
+  device_name: string;
+  contributor_name: string;
+  status: string;
+  availability: string;
+  cpu_cores: number;
+  cpu_usage_pct: number;
+  available_ram_gb: number;
+  total_ram_gb: number;
+  active_tasks: number;
+  max_concurrent_tasks: number;
+  total_tasks_completed: number;
+  last_heartbeat: string;
+  suitability_score: number;
+  score_breakdown: {
+    cpu_headroom_score: number;
+    core_capacity_score: number;
+    ram_fit_score: number;
+    slot_availability_score: number;
+    reliability_score: number;
+    priority_alignment_score: number;
+    total_score: number;
+  };
+  rank: number;
+  lower_rank_reason: string | null;
+  unavailable_metrics: string[];
+}
+
+export interface ExcludedDevice {
+  device_id: string;
+  device_name: string;
+  status: string;
+  availability: string;
+  cpu_usage_pct: number;
+  available_ram_gb: number;
+  active_tasks: number;
+  max_concurrent_tasks: number;
+  reasons: string[];
+}
+
+export interface AllocationRecommendationResponse {
+  recommendation_status: 'recommended' | 'no_suitable_device';
+  read_only_notice: string;
+  generated_at: string;
+  task_profile: TaskRequirementProfile;
+  constraints: {
+    max_cpu_allocation_pct: number;
+    min_free_ram_gb: number;
+    pause_on_battery: boolean;
+    pause_on_battery_enforced: boolean;
+    pause_on_battery_note: string;
+  };
+  total_devices_evaluated: number;
+  eligible_device_count: number;
+  recommended_device: DeviceEvaluation | null;
+  alternatives: DeviceEvaluation[];
+  excluded_devices: ExcludedDevice[];
+  ranking_method: string;
+  ai_explanation: {
+    status: 'available' | 'skipped' | 'unavailable' | 'error';
+    model: string | null;
+    latency_ms: number | null;
+    summary: string | null;
+    recommended_device_id: string | null;
+    rationale_points: string[];
+    alternative_notes: Record<string, string>;
+    caveats: string[];
+    error_message: string | null;
+  };
+  unavailable_resources_message: string | null;
+}
+

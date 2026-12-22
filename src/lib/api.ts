@@ -1,40 +1,80 @@
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || ''
-).replace(/\/+$/, '');
-
 import type {
   ActivityLog,
   AkshayaSettings,
+  AllocationRecommendationResponse,
+  AllocationRecommendRequest,
   ComputeTask,
   ContributionsData,
   Device,
   DeviceAvailability,
+  IntelligenceContext,
+  IntelligenceStatus,
   OverviewData,
   Workload,
   WorkloadCatalogItem,
   WorkloadType,
 } from './types';
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE_URL}${url}`, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-  });
-  if (!res.ok) {
-    let detail = `Request failed (${res.status})`;
-    try {
-      const body = await res.json();
-      if (body && typeof body.detail === 'string') {
-        detail = body.detail;
-      }
-    } catch {
-      // ignore non-JSON error bodies
-    }
-    throw new Error(detail);
+  const target = `${API_BASE_URL}${url}`;
+  let res: Response;
+  try {
+    res = await fetch(target, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init?.headers ?? {}),
+      },
+    });
+  } catch {
+    throw new Error(
+      API_BASE_URL
+        ? `Unable to reach the AKSHAYA backend at ${API_BASE_URL}. Verify the backend server is running and CORS is configured.`
+        : 'Unable to reach the AKSHAYA backend API. Verify the FastAPI server is running.'
+    );
   }
+
+  const contentType = res.headers.get('content-type') || '';
+
+  if (!res.ok) {
+    let detail: string | null = null;
+    if (contentType.includes('application/json')) {
+      try {
+        const body = await res.json();
+        if (body && typeof body.detail === 'string') {
+          detail = body.detail;
+        }
+      } catch {
+        // fall through to status-based error
+      }
+    }
+
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      throw new Error(
+        detail ??
+          `AKSHAYA backend is temporarily unavailable (HTTP ${res.status}). Check that the FastAPI server is running.`
+      );
+    }
+
+    if (res.status === 404) {
+      throw new Error(
+        detail && detail !== 'Not Found'
+          ? detail
+          : `Endpoint not found (${url}). Verify the FastAPI router is mounted and VITE_API_BASE_URL points to the backend.`
+      );
+    }
+
+    throw new Error(detail ?? `Request failed (HTTP ${res.status}) for ${url}.`);
+  }
+
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      `Expected JSON from ${url} but received '${contentType || 'unknown'}'. Check API proxy routing or VITE_API_BASE_URL.`
+    );
+  }
+
   return res.json() as Promise<T>;
 }
 
@@ -136,6 +176,16 @@ export const api = {
   updateSettings: (payload: Partial<AkshayaSettings>) =>
     requestJson<{ settings: AkshayaSettings }>('/api/settings', {
       method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  getIntelligenceStatus: () => requestJson<IntelligenceStatus>('/api/intelligence/status'),
+
+  getIntelligenceContext: () => requestJson<IntelligenceContext>('/api/intelligence/context'),
+
+  requestAllocationRecommendation: (payload: AllocationRecommendRequest) =>
+    requestJson<AllocationRecommendationResponse>('/api/intelligence/recommend', {
+      method: 'POST',
       body: JSON.stringify(payload),
     }),
 };

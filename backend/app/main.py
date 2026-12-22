@@ -1,8 +1,10 @@
 import asyncio
+import os
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -12,8 +14,11 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
+load_dotenv(BACKEND_DIR.parent / ".env", override=False)
+
 from app.api.routes import router as api_router
 from app.database.db import init_db
+from app.intelligence import intelligence_router
 from app.services.task_manager import monitor_leases_and_heartbeats
 from app.services.worker_supervisor import shutdown_all_local_workers
 from app.websocket.manager import ws_manager
@@ -46,21 +51,29 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_default_origins = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://akshaya-mu.vercel.app",
+]
+_extra_origins = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "https://akshaya-mu.vercel.app",
-    ],
+    allow_origins=list(dict.fromkeys(_default_origins + _extra_origins)),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 app.include_router(api_router)
+app.include_router(intelligence_router)
 
 
 @app.websocket("/ws/events")

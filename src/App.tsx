@@ -6,6 +6,7 @@ import type { ActivityLog, ComputeTask, Device, OverviewData, PageId, Workload }
 import { ActivityLogsPage } from './pages/ActivityLogsPage';
 import { ContributionsPage } from './pages/ContributionsPage';
 import { DevicesPage } from './pages/DevicesPage';
+import { IntelligencePage } from './pages/IntelligencePage';
 import { LandingPage } from './pages/LandingPage';
 import { NetworkExplorerPage } from './pages/NetworkExplorerPage';
 import { OverviewPage } from './pages/OverviewPage';
@@ -47,6 +48,10 @@ const PAGE_META: Record<PageId, { title: string; subtitle: string }> = {
   activity: {
     title: 'Activity Logs',
     subtitle: 'Timestamped record of registrations, heartbeats, assignments, and retries',
+  },
+  intelligence: {
+    title: 'Smart Task Allocation',
+    subtitle: 'AKSHAYA Intelligence — read-only device recommendation and suitability ranking',
   },
   settings: {
     title: 'Settings',
@@ -231,6 +236,9 @@ export default function App() {
       )}
       {activePage === 'contributions' && <ContributionsPage liveVersion={liveVersion} />}
       {activePage === 'activity' && <ActivityLogsPage liveLogs={liveLogs} />}
+      {activePage === 'intelligence' && (
+        <IntelligencePage onNavigate={(p) => navigate(p)} liveVersion={liveVersion} />
+      )}
       {activePage === 'settings' && <SettingsPage />}
     </ConsoleLayout>
   );

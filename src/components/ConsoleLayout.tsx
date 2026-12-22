@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import {
   Activity,
   Award,
+  BrainCircuit,
   Globe,
   HardDrive,
   Layers,
@@ -32,6 +33,7 @@ const NAV_ITEMS: Array<{ id: PageId; label: string; icon: typeof LayoutDashboard
   { id: 'tasks', label: 'Task Monitor', icon: ListChecks },
   { id: 'contributions', label: 'Contributions', icon: Award },
   { id: 'activity', label: 'Activity Logs', icon: Activity },
+  { id: 'intelligence', label: 'Intelligence', icon: BrainCircuit },
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
